@@ -1,0 +1,7 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "FastAPI and LangGraph personal assistant backend"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []

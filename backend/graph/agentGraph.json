@@ -1,0 +1,144 @@
+{
+  "version": "1.0.0",
+  "entry_point": "detect_intent",
+  "nodes": [
+    { "id": "detect_intent", "handler": "detect_intent" },
+    { "id": "remember_node", "handler": "handle_remember_preference" },
+    { "id": "prepare_draft", "handler": "prepare_email_draft" },
+    { "id": "select_unread_email", "handler": "select_unread_email" },
+    { "id": "fetch_selected_email", "handler": "fetch_selected_email_tool" },
+    { "id": "prepare_reply_to_unread_email", "handler": "prepare_reply_to_unread_email" },
+    { "id": "prepare_calendar_draft", "handler": "prepare_calendar_event_draft" },
+    { "id": "policy_check", "handler": "policy_check" },
+    { "id": "build_approval", "handler": "build_approval_payload" },
+    { "id": "policy_response", "handler": "respond_policy_result" },
+    { "id": "approval_node", "handler": "approval_node" },
+    { "id": "create_draft", "handler": "create_email_draft_tool" },
+    { "id": "create_reply_draft", "handler": "create_email_reply_draft_tool" },
+    { "id": "create_calendar_event", "handler": "create_calendar_event_tool" },
+    { "id": "email_tool", "handler": "fetch_email_summary" },
+    { "id": "calendar_tool", "handler": "fetch_calendar_today" },
+    { "id": "check_calendar_conflicts", "handler": "check_calendar_conflicts_tool" },
+    { "id": "chat_response", "handler": "respond_chat" },
+    { "id": "email_response", "handler": "respond_email_summary" },
+    { "id": "calendar_response", "handler": "respond_calendar_today" },
+    { "id": "conflict_response", "handler": "respond_conflict_suggestion" },
+    { "id": "prepare_daily_briefing", "handler": "prepare_daily_briefing" },
+    { "id": "daily_briefing_response", "handler": "respond_daily_briefing" },
+    { "id": "prepare_task", "handler": "prepare_task_from_message" },
+    { "id": "create_task", "handler": "create_task_node" },
+    { "id": "list_tasks", "handler": "list_tasks_node" },
+    { "id": "complete_task", "handler": "complete_task_node" },
+    { "id": "upcoming_events_tool", "handler": "fetch_upcoming_events_tool" },
+    { "id": "prepare_meeting_prep", "handler": "prepare_meeting_prep" },
+    { "id": "meeting_prep_response", "handler": "respond_meeting_prep" },
+    { "id": "prepare_send", "handler": "prepare_email_send" },
+    { "id": "send_email", "handler": "send_email_tool" },
+    { "id": "upcoming_events_for_delete", "handler": "fetch_upcoming_events_tool" },
+    { "id": "prepare_delete", "handler": "prepare_event_delete" },
+    { "id": "delete_event", "handler": "delete_event_tool" },
+    { "id": "retrieve_history", "handler": "retrieve_history_tool" },
+    { "id": "history_response", "handler": "respond_history" }
+  ],
+  "edges": [
+    { "from": "remember_node", "to": "__end__" },
+    { "from": "retrieve_history", "to": "history_response" },
+    { "from": "history_response", "to": "__end__" },
+    { "from": "prepare_send", "to": "policy_check" },
+    { "from": "upcoming_events_for_delete", "to": "prepare_delete" },
+    { "from": "prepare_delete", "to": "policy_check" },
+    { "from": "send_email", "to": "__end__" },
+    { "from": "delete_event", "to": "__end__" },
+    { "from": "prepare_draft", "to": "policy_check" },
+    { "from": "select_unread_email", "to": "fetch_selected_email" },
+    { "from": "fetch_selected_email", "to": "prepare_reply_to_unread_email" },
+    { "from": "prepare_reply_to_unread_email", "to": "policy_check" },
+    { "from": "upcoming_events_tool", "to": "prepare_meeting_prep" },
+    { "from": "prepare_meeting_prep", "to": "meeting_prep_response" },
+    { "from": "prepare_calendar_draft", "to": "check_calendar_conflicts" },
+    { "from": "build_approval", "to": "approval_node" },
+    { "from": "create_draft", "to": "__end__" },
+    { "from": "create_reply_draft", "to": "__end__" },
+    { "from": "create_calendar_event", "to": "__end__" },
+    { "from": "chat_response", "to": "__end__" },
+    { "from": "email_response", "to": "__end__" },
+    { "from": "calendar_response", "to": "__end__" },
+    { "from": "conflict_response", "to": "__end__" },
+    { "from": "policy_response", "to": "__end__" },
+    { "from": "prepare_daily_briefing", "to": "daily_briefing_response" },
+    { "from": "daily_briefing_response", "to": "__end__" },
+    { "from": "prepare_task", "to": "create_task" },
+    { "from": "create_task", "to": "__end__" },
+    { "from": "list_tasks", "to": "__end__" },
+    { "from": "complete_task", "to": "__end__" },
+    { "from": "meeting_prep_response", "to": "__end__" }
+  ],
+  "conditional_edges": [
+    {
+      "from": "detect_intent",
+      "router": "route_intent",
+      "paths": {
+        "remember_node": "remember_node",
+        "prepare_draft": "prepare_draft",
+        "select_unread_email": "select_unread_email",
+        "prepare_calendar_draft": "prepare_calendar_draft",
+        "email_tool": "email_tool",
+        "calendar_tool": "calendar_tool",
+        "chat_response": "chat_response",
+        "prepare_task": "prepare_task",
+        "list_tasks": "list_tasks",
+        "complete_task": "complete_task",
+        "upcoming_events_tool": "upcoming_events_tool",
+        "prepare_send": "prepare_send",
+        "upcoming_events_for_delete": "upcoming_events_for_delete",
+        "retrieve_history": "retrieve_history"
+      }
+    },
+    {
+      "from": "check_calendar_conflicts",
+      "router": "route_after_conflict_check",
+      "paths": { "policy_check": "policy_check" }
+    },
+    {
+      "from": "policy_check",
+      "router": "route_after_policy",
+      "paths": {
+        "create_draft": "create_draft",
+        "create_reply_draft": "create_reply_draft",
+        "create_calendar_event": "create_calendar_event",
+        "send_email": "send_email",
+        "delete_event": "delete_event",
+        "build_approval": "build_approval",
+        "policy_response": "policy_response"
+      }
+    },
+    {
+      "from": "approval_node",
+      "router": "route_after_approval",
+      "paths": {
+        "create_draft": "create_draft",
+        "create_reply_draft": "create_reply_draft",
+        "create_calendar_event": "create_calendar_event",
+        "send_email": "send_email",
+        "delete_event": "delete_event",
+        "end_rejected": "__end__"
+      }
+    },
+    {
+      "from": "email_tool",
+      "router": "route_after_email_tool",
+      "paths": {
+        "calendar_tool": "calendar_tool",
+        "email_response": "email_response"
+      }
+    },
+    {
+      "from": "calendar_tool",
+      "router": "route_after_calendar_tool",
+      "paths": {
+        "prepare_daily_briefing": "prepare_daily_briefing",
+        "calendar_response": "calendar_response"
+      }
+    }
+  ]
+}
