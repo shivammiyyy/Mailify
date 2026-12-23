@@ -4,6 +4,12 @@ def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
+def test_root_reports_service_status(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok", "service": "AI Personal Assistant"}
+
+
 def test_chat_read_only(client):
     r = client.post("/chat", json={"user_id": "u1", "message": "summarize my unread emails"})
     assert r.status_code == 200
