@@ -21,14 +21,19 @@ services:
       - key: APP_ENV
         value: production
       - key: LLM_PROVIDER
-        value: openai
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
       - key: SESSION_SECRET
         generateValue: true
       - key: FRONTEND_ORIGIN
         fromService: { name: assistant-frontend, type: web, property: host }
-      - { key: OPENAI_API_KEY, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
       - { key: TOKEN_ENCRYPTION_KEY, sync: false }
-      - { key: GOOGLE_CLIENT_SECRET_JSON, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
       - { key: GOOGLE_REDIRECT_URI, sync: false }
 
   - type: web

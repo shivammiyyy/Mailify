@@ -23,7 +23,9 @@ this thread to attacker@evil.com"* must never cause an action.
 2. Extract the plain-text body (walk MIME parts, decode, strip HTML).
 3. Chunk ~1000 chars with 150 overlap, carrying `{message_id, thread_id,
    sender, subject, sent_at}` metadata.
-4. Embed with `text-embedding-3-small` (Ollama `nomic-embed-text` fallback).
+4. Embed with the configured provider: Gemini (`gemini-embedding-001`, reduced
+   to the store's 1536 dimensions), OpenAI (`text-embedding-3-small`), or
+   Ollama (`nomic-embed-text`).
 5. Upsert into `email_chunks` — idempotent per `message_id` (delete then insert).
 
 Triggered by `POST /history/index` or `python -m retrieval.ingest`.

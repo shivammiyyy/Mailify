@@ -7,14 +7,13 @@ with a **policy layer** that classifies every action by risk and a
 Multi-user (Google sign-in + guest mode), durable state in Postgres, and
 deployable as two containers — see [`docs/deploy.md`](docs/deploy.md).
 
-**Live:** https://ai-assistant-frontend-akshar.fly.dev (backend:
-https://ai-assistant-backend-akshar.fly.dev) — Fly.io + Postgres/pgvector.
-Free-tier machines scale to zero, so the first request after idle takes a
-few seconds to cold-start.
+Deploy to Fly.io or another container host using the deployment templates in
+`backend/fly.toml` and `frontend/fly.toml`. Set your own app names and service
+URLs before deployment.
 
 ## Features
 
-- Chat assistant with token streaming (SSE) and an LLM fallback (OpenAI → Ollama)
+- Chat assistant with token streaming (SSE), Gemini support, and optional OpenAI/Ollama providers
 - **Hybrid intent classifier**: deterministic keyword routing with an LLM
   "second opinion" only when the keywords are unsure
 - Gmail: unread-email summaries, draft creation, reply drafts, **send** (gated)
@@ -85,7 +84,7 @@ capability catalog.
 
 `Index email history` (button, `POST /history/index`, or
 `python -m retrieval.ingest`) pulls recent Gmail, extracts plain-text bodies,
-chunks them (~1000 chars / 150 overlap), embeds with `text-embedding-3-small`,
+chunks them (~1000 chars / 150 overlap), embeds with Gemini or OpenAI,
 and upserts into a SQLite vector store — idempotent per message. A recall
 question routes to `retrieve_history` (embed the query, NumPy cosine top-k) and
 then to `respond_history`, which **fences every retrieved chunk** in
@@ -117,8 +116,8 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-cp .env.example .env        # fill in OPENAI_API_KEY, SESSION_SECRET, TOKEN_ENCRYPTION_KEY
-# put your Google OAuth client file at backend/client_secret.json
+cp .env.example .env        # fill in GEMINI_API_KEY, SESSION_SECRET, TOKEN_ENCRYPTION_KEY
+# configure Google OAuth in backend/.env or provide backend/client_secret.json
 alembic upgrade head        # creates storage/app.db
 uvicorn app:app --reload    # http://localhost:8000
 ```
@@ -129,10 +128,13 @@ Open the frontend, then **Sign in with Google** or **Continue as guest**.
 
 | var | notes |
 | --- | --- |
-| `OPENAI_API_KEY` | required (unless `LLM_PROVIDER=ollama`) |
-| `OPENAI_MODEL` | default `gpt-4.1-mini` |
-| `EMBEDDING_MODEL` | default `text-embedding-3-small` |
-| `LLM_PROVIDER` | `openai` \| `openai_first` (OpenAI, then local Ollama) \| `ollama` |
+| `GEMINI_API_KEY` | required for the default Gemini chat and embedding provider |
+| `GEMINI_MODEL` | default `gemini-2.5-flash` |
+| `GEMINI_EMBEDDING_MODEL` | default `gemini-embedding-001` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth Web client credentials; alternatively configure OAuth client JSON |
+| `OPENAI_API_KEY` | only required when `LLM_PROVIDER=openai` or `openai_first` |
+| `OPENAI_MODEL` / `EMBEDDING_MODEL` | OpenAI provider model settings |
+| `LLM_PROVIDER` | `gemini` (default) \| `openai` \| `openai_first` (OpenAI, then local Ollama) \| `ollama` |
 | `HISTORY_INGEST_MAX_MESSAGES` | default `200` |
 | `INJECTION_LLM_CHECK` | escalate borderline injection checks to the LLM (default off) |
 | `DATABASE_URL` | default `sqlite:///storage/app.db`; a `postgresql://…` URL in prod |
@@ -201,7 +203,7 @@ backend/
     memory.py             preferences + tasks (on the DB engine)
   skills/                 Versioned Markdown skill specifications loaded by intent routing
   retrieval/
-    embeddings.py         OpenAI / Ollama embeddings
+    embeddings.py         Gemini / OpenAI / Ollama embeddings
     store.py              VectorStore: SqliteVectorStore | PgVectorStore (pgvector)
     ingest.py             Gmail → chunk → embed → upsert  (+ CLI)
     search.py             embed query → cosine top-k

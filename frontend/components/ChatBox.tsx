@@ -17,7 +17,7 @@ const samplePrompts = [
   "summarize my unread emails",
   "what is on my calendar today",
   "remember I prefer concise emails",
-  "Write a polite follow-up email to akshargothi70@gmail.com about my interview",
+  "Write a polite follow-up email to a contact about my interview",
   "create event tomorrow at 2pm called Project Sync",
   "what did the last email from my manager say",
 ];
@@ -42,7 +42,7 @@ export default function ChatBox() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      text: "Hi Akshar — I’m your AI personal assistant. I can summarize emails, check your calendar, remember preferences, draft emails, reply to unread emails, and create calendar events with approval.",
+      text: "Hi — I’m your AI personal assistant. I can summarize emails, check your calendar, remember preferences, draft emails, reply to unread emails, and create calendar events with approval.",
     },
   ]);
   const [loading, setLoading] = useState(false);

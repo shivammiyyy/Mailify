@@ -9,7 +9,7 @@ Human voice, every claim traceable to code in this repo.
   human-in-the-loop approval gate — LangGraph `interrupt()` / `Command` resume —
   for every state-changing or high-risk action.
 - Added retrieval over the user's email history: a Gmail ingestion pipeline
-  (MIME parsing, ~1000-char chunking, `text-embedding-3-small`, idempotent
+  (MIME parsing, ~1000-char chunking, Gemini/OpenAI embeddings, idempotent
   upserts) behind a `VectorStore` interface with SQLite (NumPy cosine) and
   Postgres (pgvector + HNSW) implementations; recall questions are answered from
   the index with citations back to each source message.

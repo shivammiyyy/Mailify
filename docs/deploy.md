@@ -9,8 +9,9 @@ anything else that runs a container. Fly is the reference host below.
 
 1. **Google OAuth client** (Google Cloud Console → APIs & Services → Credentials
    → OAuth client ID → Web application). You'll add the real redirect URI once
-   you know the backend URL. Download the client-secret JSON.
-2. **OpenAI API key**.
+   you know the backend URL. Keep the Google client ID and client secret for
+   backend-only configuration.
+2. **Gemini API key** from Google AI Studio.
 3. Two generated secrets:
    ```bash
    python -c "import secrets; print(secrets.token_urlsafe(48))"          # SESSION_SECRET
@@ -38,10 +39,11 @@ fly postgres create --name ai-assistant-db --region sjc --vm-memory 512
 fly postgres attach ai-assistant-db          # sets DATABASE_URL
 
 fly secrets set \
-  OPENAI_API_KEY=sk-... \
+  GEMINI_API_KEY=... \
   SESSION_SECRET=... \
   TOKEN_ENCRYPTION_KEY=... \
-  GOOGLE_CLIENT_SECRET_JSON="$(cat /path/to/client_secret.json)" \
+  GOOGLE_CLIENT_ID=... \
+  GOOGLE_CLIENT_SECRET=... \
   FRONTEND_ORIGIN=https://ai-assistant-frontend.fly.dev \
   GOOGLE_REDIRECT_URI=https://ai-assistant-backend.fly.dev/auth/google/callback
 
@@ -66,8 +68,9 @@ redirect URI.
 Nothing in `backend/` or `frontend/` references Fly. To move:
 
 1. Stand up Postgres 16+ **with the `vector` extension available** on the new host.
-2. Give the backend container these env vars: `DATABASE_URL`, `OPENAI_API_KEY`,
-   `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `GOOGLE_CLIENT_SECRET_JSON`,
+2. Give the backend container these env vars: `DATABASE_URL`, `GEMINI_API_KEY`,
+   `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`,
    `FRONTEND_ORIGIN`, `GOOGLE_REDIRECT_URI`, `APP_ENV=production`.
 3. Build the frontend image with `--build-arg NEXT_PUBLIC_API_BASE_URL=<backend url>`.
 4. Run `alembic upgrade head` once (release/pre-deploy hook, or the compose
