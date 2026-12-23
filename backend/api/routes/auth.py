@@ -20,8 +20,8 @@ def _set_session_cookie(response: Response, user_id: str) -> None:
         session.issue(user_id),
         max_age=session.MAX_AGE_SECONDS,
         httponly=True,
-        secure=settings.is_production,
-        samesite="lax",
+        secure=True,
+        samesite="none",
     )
 
 
