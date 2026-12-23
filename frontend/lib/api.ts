@@ -1,7 +1,11 @@
 import type { ApprovalPayload } from "./types";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  (process.env.NODE_ENV === "development"
+    ? "http://localhost:8001"
+    : "https://mailify-zk56.onrender.com")
+).replace(/\/+$/, "");
 
 /** Every call carries the session cookie. */
 const withCreds: RequestInit = { credentials: "include" };

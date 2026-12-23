@@ -29,12 +29,13 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: FRONTEND_ORIGIN
-        fromService: { name: assistant-frontend, type: web, property: host }
+        value: https://mailaiagentmcp.netlify.app
       - { key: GEMINI_API_KEY, sync: false }
       - { key: TOKEN_ENCRYPTION_KEY, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
-      - { key: GOOGLE_REDIRECT_URI, sync: false }
+      - key: GOOGLE_REDIRECT_URI
+        value: https://mailify-zk56.onrender.com/auth/google/callback
 
   - type: web
     name: assistant-frontend

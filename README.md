@@ -7,9 +7,78 @@ with a **policy layer** that classifies every action by risk and a
 Multi-user (Google sign-in + guest mode), durable state in Postgres, and
 deployable as two containers — see [`docs/deploy.md`](docs/deploy.md).
 
-Deploy to Fly.io or another container host using the deployment templates in
-`backend/fly.toml` and `frontend/fly.toml`. Set your own app names and service
-URLs before deployment.
+## Live deployment
+
+| Service | URL |
+| --- | --- |
+| Frontend | <https://mailaiagentmcp.netlify.app/> |
+| Backend API | <https://mailify-zk56.onrender.com/> |
+| Backend health check | <https://mailify-zk56.onrender.com/health> |
+| Backend service status | <https://mailify-zk56.onrender.com/> |
+
+The backend root and `/health` endpoints return a small JSON status response.
+They are suitable for a browser check or a hosting-platform health probe; they
+do not expose credentials or prove that every external integration is healthy.
+
+### Google OAuth client setup
+
+In **Google Cloud Console → APIs & Services → Credentials**, create or edit an
+OAuth 2.0 Client ID of type **Web application**. Add these exact values:
+
+**Authorized JavaScript origins**
+
+```text
+https://mailaiagentmcp.netlify.app
+```
+
+**Authorized redirect URIs**
+
+```text
+https://mailify-zk56.onrender.com/auth/google/callback
+```
+
+Do not add a trailing slash or a path to the JavaScript origin. The redirect URI
+must match the backend callback exactly. For local development, also register
+the local origin and callback that match your local ports; for the current
+setup they are `http://localhost:8000` and
+`http://localhost:8001/auth/google/callback`.
+
+Configure these values in the **backend's** Render environment, not in Netlify
+or client-side code:
+
+| Backend environment variable | Value |
+| --- | --- |
+| `FRONTEND_ORIGIN` | `https://mailaiagentmcp.netlify.app` |
+| `GOOGLE_REDIRECT_URI` | `https://mailify-zk56.onrender.com/auth/google/callback` |
+| `GOOGLE_CLIENT_ID` | OAuth Web application client ID |
+| `GOOGLE_CLIENT_SECRET` | OAuth Web application client secret |
+| `GEMINI_API_KEY` | Gemini API key |
+| `SESSION_SECRET` | Random secret of at least 32 characters |
+| `TOKEN_ENCRYPTION_KEY` | Fernet key used to encrypt stored Google tokens |
+| `DATABASE_URL` | Managed PostgreSQL connection URL |
+| `APP_ENV` | `production` |
+
+The backend now rejects production startup if `FRONTEND_ORIGIN` or
+`GOOGLE_REDIRECT_URI` is missing, points to localhost, is not HTTPS, or has an
+unexpected path. Localhost defaults are development-only; set the deployed
+values above in Render's environment and redeploy.
+
+In the Netlify site environment, set the public API URL and trigger a new
+frontend build:
+
+```text
+NEXT_PUBLIC_API_BASE_URL=https://mailify-zk56.onrender.com
+```
+
+The repository's `frontend/netlify.toml` also sets this public URL for Netlify
+builds, so a missing dashboard variable cannot silently make the production
+frontend call localhost. If the deployed backend URL changes, update both the
+Netlify variable and that build setting.
+
+Keep the OAuth client secret, Gemini API key, session secret, token encryption
+key, and database URL server-side. Never put them in a `NEXT_PUBLIC_*` variable
+or commit them to the repository. See [`docs/deploy.md`](docs/deploy.md) for
+host-specific deployment notes.
 
 ## Features
 
@@ -117,12 +186,24 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 cp .env.example .env        # fill in GEMINI_API_KEY, SESSION_SECRET, TOKEN_ENCRYPTION_KEY
-# configure Google OAuth in backend/.env or provide backend/client_secret.json
+# set FRONTEND_ORIGIN=http://localhost:8000
+# set GOOGLE_REDIRECT_URI=http://localhost:8001/auth/google/callback
 alembic upgrade head        # creates storage/app.db
-uvicorn app:app --reload    # http://localhost:8000
+uvicorn app:app --reload --port 8001
 ```
 
-Open the frontend, then **Sign in with Google** or **Continue as guest**.
+### Frontend (local dev)
+
+```bash
+cd frontend
+npm ci
+printf "NEXT_PUBLIC_API_BASE_URL=http://localhost:8001\n" > .env.local
+npm run dev -- --port 8000
+```
+
+Open <http://localhost:8000>, then **Sign in with Google** or **Continue as
+guest**. The local OAuth JavaScript origin and callback must also be registered
+on the Google OAuth client if you plan to test sign-in locally.
 
 **Environment** (`backend/.env`):
 
@@ -140,25 +221,16 @@ Open the frontend, then **Sign in with Google** or **Continue as guest**.
 | `DATABASE_URL` | default `sqlite:///storage/app.db`; a `postgresql://…` URL in prod |
 | `SESSION_SECRET` | signs the session cookie — **must** be set in production |
 | `TOKEN_ENCRYPTION_KEY` | Fernet key encrypting per-user Google tokens; required once anyone signs in |
-| `GOOGLE_REDIRECT_URI` | default `http://localhost:8000/auth/google/callback` |
-| `FRONTEND_ORIGIN` | default `http://localhost:3000` |
+| `GOOGLE_REDIRECT_URI` | OAuth callback URL; current local setup uses `http://localhost:8001/auth/google/callback` |
+| `FRONTEND_ORIGIN` | Frontend origin used for CORS and the post-login redirect; current local setup uses `http://localhost:8000` |
 | `LANGSMITH_API_KEY` / `LANGSMITH_TRACING` | optional tracing |
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-echo "NEXT_PUBLIC_API_BASE_URL=http://localhost:8000" > .env
-npm run dev                 # http://localhost:3000
-```
 
 ## Tests & eval
 
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest                    # 125 tests — no network, no API keys, SQLite
+python -m pytest                    # no network, API keys, or external database required
 python -m eval.run_eval             # LLM eval harness (needs a live model)
 python -m eval.redteam              # prompt-injection screen: precision/recall
 ```
@@ -223,10 +295,14 @@ frontend/
 docker-compose.yml · backend/fly.toml · frontend/fly.toml · render.yaml
 ```
 
+The backend exposes `GET /` (returns `{"status":"ok","service":"AI Personal Assistant"}`)
+and `GET /health` (returns `{"status":"ok"}`) for service and deployment health
+checks.
+
 ## Design decisions & tradeoffs
 
 - **One `DATABASE_URL`, two dialects.** SQLite locally and in CI means the test
-  suite stays network- and service-free (125 tests, ~2s); Postgres + pgvector
+  suite stays network- and service-free; Postgres + pgvector
   in production. `db/` is SQLAlchemy Core + Alembic; `VectorStore` has a
   `SqliteVectorStore` (NumPy cosine — sub-10 ms over one mailbox) and a
   `PgVectorStore` (pgvector + HNSW), picked by URL.
@@ -255,6 +331,5 @@ docker-compose.yml · backend/fly.toml · frontend/fly.toml · render.yaml
 
 ## Out of scope (intentionally)
 
-Multi-user auth (tokens are a single local file), a real job queue for
-ingestion (it's synchronous and bounded), HTML email rendering fidelity,
-and calendar recurrence editing.
+Background job processing for email-history ingestion (currently synchronous
+and bounded), HTML email rendering fidelity, and calendar recurrence editing.
