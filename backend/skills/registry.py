@@ -4,11 +4,12 @@ from pathlib import Path
 
 SKILLS_DIR = Path(__file__).resolve().parent
 REQUIRED_SECTIONS = (
-    "what it will do",
-    "input",
-    "output",
-    "how it will do",
-    "versioning",
+    "purpose & expected output",
+    "instructions and rules",
+    "output format",
+    "examples",
+    "reference and composition",
+    "change logs",
 )
 
 
@@ -25,28 +26,51 @@ def load_skills() -> tuple[Skill, ...]:
     for path in sorted(SKILLS_DIR.glob("*.md")):
         content = path.read_text(encoding="utf-8")
         heading = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
-        sections = {
-            match.group(1).strip().lower(): match.group(2).strip()
-            for match in re.finditer(
+        section_matches = list(
+            re.finditer(
                 r"^##\s+(.+?)\s*\n(.*?)(?=^##\s+|\Z)",
                 content,
                 re.MULTILINE | re.DOTALL,
             )
+        )
+        section_names = tuple(
+            re.sub(r"^\d+\.\s*", "", match.group(1).strip()).lower()
+            for match in section_matches
+        )
+        sections = {
+            re.sub(r"^\d+\.\s*", "", match.group(1).strip()).lower(): match.group(2).strip()
+            for match in section_matches
         }
         missing = [section for section in REQUIRED_SECTIONS if section not in sections]
         empty = [section for section in REQUIRED_SECTIONS if not sections.get(section)]
-        if not heading or missing or empty:
+        if not heading or missing or empty or section_names != REQUIRED_SECTIONS:
             invalid = sorted(set(missing + empty))
-            raise ValueError(f"{path.name} has missing or empty skill sections: {invalid}")
-
-        intent_match = re.search(r"^Intent:\s*([a-z_]+)\s*$", sections["versioning"], re.MULTILINE)
-        version_match = re.search(r"^Version:\s*(\d+\.\d+\.\d+)\s*$", sections["versioning"], re.MULTILINE)
-        if not intent_match or not version_match:
             raise ValueError(
-                f"{path.name} versioning section must define Intent and semantic Version"
+                f"{path.name} must use the required section order "
+                f"{REQUIRED_SECTIONS}; missing or empty sections: {invalid}"
             )
 
-        summary = sections["what it will do"].splitlines()[0].strip()
+        instructions = sections["instructions and rules"].lower()
+        if not re.search(r"\b(do not|don't|must not|never)\b", instructions):
+            raise ValueError(f"{path.name} must explicitly document prohibited actions")
+
+        intent_match = re.search(
+            r"^\s*[-*]?\s*Intent:\s*([a-z_]+)\s*$",
+            sections["change logs"],
+            re.MULTILINE,
+        )
+        version_match = re.search(
+            r"^\s*[-*]?\s*Version:\s*(\d+\.\d+\.\d+)\b",
+            sections["change logs"],
+            re.MULTILINE,
+        )
+        if not intent_match or not version_match:
+            raise ValueError(
+                f"{path.name} change logs must define Intent and semantic Version"
+            )
+
+        purpose = sections["purpose & expected output"]
+        summary = re.split(r"(?<=[.!?])\s+", purpose, maxsplit=1)[0].strip()
         skills.append(
             Skill(
                 name=heading.group(1).strip(),

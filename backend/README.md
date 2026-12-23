@@ -17,6 +17,19 @@ uvicorn app:app --reload
 The API is available at `http://localhost:8000`; OpenAPI documentation is at
 `/docs`. SQLite and an in-memory graph checkpointer are used locally by
 default. Set `DATABASE_URL` to PostgreSQL to use durable graph checkpoints.
+The default model provider is Gemini. Set `GEMINI_API_KEY` in `backend/.env`
+for chat, structured extraction, and email-history embeddings. Google OAuth
+can be configured using `GOOGLE_CLIENT_ID` plus `GOOGLE_CLIENT_SECRET`, a
+downloaded web-client JSON file, or `GOOGLE_CLIENT_SECRET_JSON`. Keep all
+credentials on the backend; the frontend only needs its public API base URL.
+
+For production, configure these values through the backend host's secret
+manager: `APP_ENV=production`, `SESSION_SECRET` (at least 32 random
+characters), `TOKEN_ENCRYPTION_KEY`, `GEMINI_API_KEY`, both Google OAuth client
+values, `GOOGLE_REDIRECT_URI`, `FRONTEND_ORIGIN`, and a managed PostgreSQL
+`DATABASE_URL`. Register the deployed callback URL with the Google OAuth
+client. Production startup rejects missing required model, session, token
+encryption, or Google OAuth credentials.
 
 ## Backend layout
 
@@ -28,8 +41,12 @@ default. Set `DATABASE_URL` to PostgreSQL to use durable graph checkpoints.
   nodes, transitions, and conditional route maps. `graph/assistant_graph.py`
   validates that definition and binds its handler names to Python functions.
 - `skills/*.md` contains the versioned skill contracts consumed by the intent
-  classifier. Each skill has a title, purpose, input, output, implementation,
-  version, and intent.
+  classifier. Each file follows the required sequence: topic, purpose and
+  expected output, instructions and rules (including explicit prohibitions),
+  output format, examples, references and composition, and change logs.
+- Skill change logs contain the semantic version and machine-readable intent.
+  Update the version and document the behavior change whenever a skill's
+  expected behavior, rules, or response contract changes.
 - `models/`, `auth/`, `db/`, `integrations/`, `retrieval/`, and `security/`
   keep schemas, identity, persistence, external APIs, retrieval, and safety
   logic separate from HTTP handlers.

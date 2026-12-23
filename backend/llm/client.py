@@ -22,6 +22,18 @@ def _get_openai_llm():
     )
 
 
+def _get_gemini_llm():
+    if not settings.gemini_api_key:
+        raise ValueError("GEMINI_API_KEY is not set.")
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    return ChatGoogleGenerativeAI(
+        model=settings.gemini_model,
+        temperature=0,
+        google_api_key=settings.gemini_api_key,
+    )
+
+
 def _get_ollama_llm():
     # Lazy import so production does not require langchain_ollama.
     try:
@@ -37,6 +49,10 @@ def _get_ollama_llm():
 
 @traceable(run_type="llm", name="invoke_structured_with_fallback")
 def invoke_structured_with_fallback(schema: Type[StructuredModel], prompt: str) -> StructuredModel:
+    if settings.llm_provider == "gemini":
+        llm = _get_gemini_llm().with_structured_output(schema)
+        return llm.invoke(prompt)
+
     # Production: OpenAI only
     if settings.llm_provider == "openai":
         llm = _get_openai_llm().with_structured_output(schema)
@@ -58,7 +74,7 @@ def invoke_structured_with_fallback(schema: Type[StructuredModel], prompt: str) 
         except Exception as ollama_error:
             raise RuntimeError(
                 f"OpenAI failed: {openai_error}; Ollama failed: {ollama_error}"
-            )
+            ) from ollama_error
 
     # Optional local-only mode
     if settings.llm_provider == "ollama":
@@ -70,6 +86,8 @@ def invoke_structured_with_fallback(schema: Type[StructuredModel], prompt: str) 
 
 def _text_llm():
     """A plain (non-structured) chat model, honouring the provider setting."""
+    if settings.llm_provider == "gemini":
+        return _get_gemini_llm()
     if settings.llm_provider == "ollama":
         return _get_ollama_llm()
     try:

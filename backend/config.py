@@ -24,8 +24,13 @@ class Settings(BaseModel):
     openai_api_key: str | None = os.getenv("OPENAI_API_KEY")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+    gemini_api_key: str | None = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_embedding_model: str = os.getenv(
+        "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"
+    )
 
-    llm_provider: str = os.getenv("LLM_PROVIDER", "openai_first")
+    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini").lower()
     ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.1")
     ollama_embedding_model: str = os.getenv("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
 
@@ -47,6 +52,8 @@ class Settings(BaseModel):
         str(BASE_DIR / "client_secret.json"),
     )
     google_client_secret_json: str | None = os.getenv("GOOGLE_CLIENT_SECRET_JSON")
+    google_client_id: str | None = os.getenv("GOOGLE_CLIENT_ID")
+    google_client_secret: str | None = os.getenv("GOOGLE_CLIENT_SECRET")
 
     google_redirect_uri: str = os.getenv(
         "GOOGLE_REDIRECT_URI",
@@ -80,5 +87,31 @@ class Settings(BaseModel):
 
 settings = Settings()
 
-if settings.is_production and settings.session_secret == "dev-only-insecure-session-secret":
-    raise RuntimeError("SESSION_SECRET must be set to a strong random value in production.")
+if settings.llm_provider not in {"gemini", "openai", "openai_first", "ollama"}:
+    raise RuntimeError(f"Unsupported LLM_PROVIDER: {settings.llm_provider}")
+
+if settings.is_production and (
+    not settings.session_secret
+    or settings.session_secret == "dev-only-insecure-session-secret"
+    or len(settings.session_secret) < 32
+):
+    raise RuntimeError(
+        "SESSION_SECRET must be set to a random value of at least 32 characters in production."
+    )
+
+if settings.is_production:
+    if settings.llm_provider == "gemini" and not settings.gemini_api_key:
+        raise RuntimeError("GEMINI_API_KEY must be configured for the Gemini provider.")
+    if settings.llm_provider in {"openai", "openai_first"} and not settings.openai_api_key:
+        raise RuntimeError("OPENAI_API_KEY must be configured for the selected provider.")
+    if not settings.token_encryption_key:
+        raise RuntimeError("TOKEN_ENCRYPTION_KEY must be configured in production.")
+
+    has_google_pair = bool(settings.google_client_id and settings.google_client_secret)
+    has_google_json = bool(settings.google_client_secret_json)
+    has_google_file = Path(settings.google_client_secrets_file).is_file()
+    if not (has_google_pair or has_google_json or has_google_file):
+        raise RuntimeError(
+            "Configure Google OAuth using GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, "
+            "GOOGLE_CLIENT_SECRET_JSON, or GOOGLE_CLIENT_SECRETS_FILE."
+        )

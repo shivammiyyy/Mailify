@@ -1,9 +1,4 @@
-"""Text embeddings for retrieval.
-
-Mirrors `llm/client.py`: OpenAI by default, optional Ollama fallback in
-development, and a clear error if neither is reachable. Callers get plain
-`list[float]` vectors and never see the provider.
-"""
+"""Text embeddings for retrieval from the configured model provider."""
 
 import logging
 from functools import lru_cache
@@ -14,7 +9,7 @@ from config import settings
 
 logger = logging.getLogger("ai_assistant.embeddings")
 
-# text-embedding-3-small -> 1536 dims. Kept in one place so the store can assert.
+# Keep one vector width across providers so SQLite and pgvector stores agree.
 EMBEDDING_DIM = 1536
 
 
@@ -25,6 +20,19 @@ def _openai_embedder() -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.embedding_model,
         api_key=settings.openai_api_key,
+    )
+
+
+@lru_cache(maxsize=1)
+def _gemini_embedder():
+    if not settings.gemini_api_key:
+        raise ValueError("GEMINI_API_KEY is not set.")
+    from langchain_google_genai import GoogleGenerativeAIEmbeddings
+
+    return GoogleGenerativeAIEmbeddings(
+        model=settings.gemini_embedding_model,
+        google_api_key=settings.gemini_api_key,
+        output_dimensionality=EMBEDDING_DIM,
     )
 
 
@@ -41,15 +49,19 @@ def _ollama_embedder():
 
 
 def _embedder():
+    if settings.llm_provider == "gemini":
+        return _gemini_embedder()
+    if settings.llm_provider == "openai":
+        return _openai_embedder()
     if settings.llm_provider == "ollama":
         return _ollama_embedder()
-    try:
-        return _openai_embedder()
-    except Exception:
-        if settings.llm_provider == "openai_first":
+    if settings.llm_provider == "openai_first":
+        try:
+            return _openai_embedder()
+        except Exception:
             logger.warning("OpenAI embeddings unavailable; falling back to Ollama")
             return _ollama_embedder()
-        raise
+    raise ValueError(f"Unsupported LLM_PROVIDER: {settings.llm_provider}")
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:

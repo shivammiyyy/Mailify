@@ -36,4 +36,4 @@ def test_intent_classifier_includes_the_runtime_skill_catalog(monkeypatch):
     intent._llm_intent("hello")
 
     assert "email_summary" in observed_prompt["prompt"]
-    assert "skill v1.0.0" in observed_prompt["prompt"]
+    assert "skill v1.1.0" in observed_prompt["prompt"]

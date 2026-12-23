@@ -1,16 +1,16 @@
 # Fly.io config for the backend. Nothing here is app code — the container is a
 # plain Dockerfile and the app is configured entirely through env vars, so any
 # container host works (see docs/deploy.md).
-app = "ai-assistant-backend-akshar"
+app = "ai-personal-assistant-backend"
 primary_region = "sjc"
 
 [build]
 
 [env]
   APP_ENV = "production"
-  LLM_PROVIDER = "openai"
-  OPENAI_MODEL = "gpt-4.1-mini"
-  EMBEDDING_MODEL = "text-embedding-3-small"
+  LLM_PROVIDER = "gemini"
+  GEMINI_MODEL = "gemini-2.5-flash"
+  GEMINI_EMBEDDING_MODEL = "gemini-embedding-001"
 
 # Runs once per release, before the new version takes traffic.
 [deploy]

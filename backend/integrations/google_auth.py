@@ -19,18 +19,41 @@ SCOPES = [
 ]
 
 
-def _get_client_secret_source() -> str:
-    if settings.google_client_secret_json:
-        path = Path("/tmp/google_client_secret.json")
-        path.write_text(settings.google_client_secret_json)
-        return str(path)
+def _get_client_config() -> dict:
+    if settings.google_client_id or settings.google_client_secret:
+        if not settings.google_client_id or not settings.google_client_secret:
+            raise ValueError(
+                "Both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured."
+            )
+        return {
+            "web": {
+                "client_id": settings.google_client_id,
+                "client_secret": settings.google_client_secret,
+                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                "token_uri": "https://oauth2.googleapis.com/token",
+                "redirect_uris": [settings.google_redirect_uri],
+            }
+        }
 
-    return settings.google_client_secrets_file
+    if settings.google_client_secret_json:
+        raw_config = json.loads(settings.google_client_secret_json)
+    else:
+        with Path(settings.google_client_secrets_file).open(encoding="utf-8") as file:
+            raw_config = json.load(file)
+
+    if not isinstance(raw_config, dict):
+        raise ValueError("Google OAuth client credentials must be a JSON object.")
+    client_config = raw_config.get("web") or raw_config.get("installed")
+    if not isinstance(client_config, dict):
+        raise ValueError("Google OAuth JSON must contain a 'web' or 'installed' client.")
+    if not client_config.get("client_id") or not client_config.get("client_secret"):
+        raise ValueError("Google OAuth client JSON must include client_id and client_secret.")
+    return {"web": client_config}
 
 
 def create_flow(state: str | None = None) -> Flow:
-    return Flow.from_client_secrets_file(
-        _get_client_secret_source(),
+    return Flow.from_client_config(
+        _get_client_config(),
         scopes=SCOPES,
         redirect_uri=settings.google_redirect_uri,
         state=state,
@@ -38,9 +61,7 @@ def create_flow(state: str | None = None) -> Flow:
 
 
 def client_id() -> str:
-    with open(_get_client_secret_source()) as f:
-        cfg = json.load(f)
-    return (cfg.get("web") or cfg.get("installed"))["client_id"]
+    return _get_client_config()["web"]["client_id"]
 
 
 def save_tokens(creds: Credentials) -> None:
