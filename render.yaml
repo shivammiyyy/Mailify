@@ -35,7 +35,7 @@ services:
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
       - key: GOOGLE_REDIRECT_URI
-        value: https://mailify-zk56.onrender.com/auth/google/callback
+        value: https://mailaiagentmcp.netlify.app/api/auth/google/callback
 
   - type: web
     name: assistant-frontend

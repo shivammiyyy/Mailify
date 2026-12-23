@@ -4,7 +4,13 @@ command = "npm run build"
 publish = ".next"
 
 [build.environment]
-NEXT_PUBLIC_API_BASE_URL = "https://mailify-zk56.onrender.com"
+NEXT_PUBLIC_API_BASE_URL = "/api"
+
+[[redirects]]
+from = "/api/*"
+to = "https://mailify-zk56.onrender.com/:splat"
+status = 200
+force = true
 
 [[plugins]]
 package = "@netlify/plugin-nextjs"

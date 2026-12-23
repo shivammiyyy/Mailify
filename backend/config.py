@@ -90,7 +90,12 @@ class Settings(BaseModel):
 settings = Settings()
 
 
-def _validate_production_url(name: str, value: str, expected_path: str | None = None) -> None:
+def _validate_production_url(
+    name: str,
+    value: str,
+    expected_path: str | None = None,
+    frontend_origin: str | None = None,
+) -> None:
     parsed = urlsplit(value)
     hostname = parsed.hostname
     is_loopback = False
@@ -103,10 +108,11 @@ def _validate_production_url(name: str, value: str, expected_path: str | None = 
                 ".localhost"
             )
 
-    valid_path = (
-        parsed.path in {"", "/"}
-        if expected_path is None
-        else parsed.path == expected_path
+    valid_path = parsed.path in {"", "/"} if expected_path is None else parsed.path == expected_path
+    frontend = urlsplit(frontend_origin or settings.frontend_origin)
+    same_callback_origin = (
+        parsed.hostname == frontend.hostname
+        and (parsed.port or 443) == (frontend.port or 443)
     )
     if (
         parsed.scheme != "https"
@@ -121,11 +127,16 @@ def _validate_production_url(name: str, value: str, expected_path: str | None = 
         expected = (
             "an HTTPS origin"
             if expected_path is None
-            else f"an HTTPS URL with path {expected_path}"
+            else f"an HTTPS URL on the frontend host with path {expected_path}"
         )
         raise RuntimeError(
             f"{name} must be {expected} for a public production host; "
             "localhost URLs are only valid in development."
+        )
+    if name == "GOOGLE_REDIRECT_URI" and not same_callback_origin:
+        raise RuntimeError(
+            "GOOGLE_REDIRECT_URI must use the same public host and port as "
+            "FRONTEND_ORIGIN so the browser receives the session cookie."
         )
 
 
@@ -146,7 +157,8 @@ if settings.is_production:
     _validate_production_url(
         "GOOGLE_REDIRECT_URI",
         settings.google_redirect_uri,
-        expected_path="/auth/google/callback",
+        expected_path="/api/auth/google/callback",
+        frontend_origin=settings.frontend_origin,
     )
 
     if settings.llm_provider == "gemini" and not settings.gemini_api_key:

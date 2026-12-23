@@ -19,8 +19,8 @@ def _set_session_cookie(response: Response, user_id: str) -> None:
         key=session.COOKIE_NAME,
         value=session.issue(user_id),
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=settings.is_production,
+        samesite="lax",
         max_age=session.MAX_AGE_SECONDS,
         path="/",
     )

@@ -32,30 +32,49 @@ def test_production_oauth_urls_accept_deployed_https_urls():
     )
     _validate_production_url(
         "GOOGLE_REDIRECT_URI",
-        "https://mailify-zk56.onrender.com/auth/google/callback",
-        expected_path="/auth/google/callback",
+        "https://mailaiagentmcp.netlify.app/api/auth/google/callback",
+        expected_path="/api/auth/google/callback",
+        frontend_origin="https://mailaiagentmcp.netlify.app",
     )
 
 
 @pytest.mark.parametrize(
-    ("name", "url", "expected_path"),
+    ("name", "url", "expected_path", "frontend_origin"),
     [
-        ("FRONTEND_ORIGIN", "http://localhost:8000", None),
-        ("FRONTEND_ORIGIN", "https://localhost:8000", None),
-        ("FRONTEND_ORIGIN", "https://192.168.1.10", None),
-        ("FRONTEND_ORIGIN", "https://app.example.com/login", None),
+        ("FRONTEND_ORIGIN", "http://localhost:8000", None, None),
+        ("FRONTEND_ORIGIN", "https://localhost:8000", None, None),
+        ("FRONTEND_ORIGIN", "https://192.168.1.10", None, None),
+        ("FRONTEND_ORIGIN", "https://app.example.com/login", None, None),
         (
             "GOOGLE_REDIRECT_URI",
-            "http://api.example.com/auth/google/callback",
-            "/auth/google/callback",
+            "http://mailaiagentmcp.netlify.app/api/auth/google/callback",
+            "/api/auth/google/callback",
+            "https://mailaiagentmcp.netlify.app",
         ),
         (
             "GOOGLE_REDIRECT_URI",
-            "https://api.example.com/",
-            "/auth/google/callback",
+            "https://mailaiagentmcp.netlify.app/",
+            "/api/auth/google/callback",
+            "https://mailaiagentmcp.netlify.app",
+        ),
+        (
+            "GOOGLE_REDIRECT_URI",
+            "https://mailify-zk56.onrender.com/api/auth/google/callback",
+            "/api/auth/google/callback",
+            "https://mailaiagentmcp.netlify.app",
         ),
     ],
 )
-def test_production_oauth_urls_reject_local_or_invalid_urls(name, url, expected_path):
-    with pytest.raises(RuntimeError, match=f"{name} must be"):
-        _validate_production_url(name, url, expected_path=expected_path)
+def test_production_oauth_urls_reject_local_or_invalid_urls(
+    name,
+    url,
+    expected_path,
+    frontend_origin,
+):
+    with pytest.raises(RuntimeError, match=f"{name} must"):
+        _validate_production_url(
+            name,
+            url,
+            expected_path=expected_path,
+            frontend_origin=frontend_origin,
+        )

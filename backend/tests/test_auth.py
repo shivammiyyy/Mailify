@@ -83,6 +83,22 @@ def test_guest_endpoint_sets_a_cookie_and_me_reflects_it(fake_llm, fake_google):
         assert me.json()["user"]["is_guest"] is True
 
 
+def test_session_cookie_is_first_party_and_uses_environment_security(monkeypatch):
+    from fastapi import Response
+    from api.routes.auth import _set_session_cookie
+    from config import settings
+
+    monkeypatch.setattr(settings, "app_env", "production")
+    response = Response()
+
+    _set_session_cookie(response, "user-1")
+
+    cookie = response.headers["set-cookie"].lower()
+    assert "samesite=lax" in cookie
+    assert "secure" in cookie
+    assert "httponly" in cookie
+
+
 def test_google_callback_without_session_requests_new_sign_in(client):
     response = client.get(
         "/auth/google/callback",

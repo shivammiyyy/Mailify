@@ -8,8 +8,8 @@ anything else that runs a container. Fly is the reference host below.
 ## What you need first
 
 1. **Google OAuth client** (Google Cloud Console → APIs & Services → Credentials
-   → OAuth client ID → Web application). You'll add the real redirect URI once
-   you know the backend URL. Keep the Google client ID and client secret for
+   → OAuth client ID → Web application). Register the frontend origin and the
+   exact callback URI below. Keep the Google client ID and client secret for
    backend-only configuration.
 2. **Gemini API key** from Google AI Studio.
 3. Two generated secrets:
@@ -28,6 +28,30 @@ docker compose up --build
 ```
 Add `http://localhost:8000/auth/google/callback` as an authorized redirect URI
 on the OAuth client. The backend container runs `alembic upgrade head` on start.
+
+## Netlify frontend + Render backend
+
+For the deployed frontend at `https://mailaiagentmcp.netlify.app` and backend
+at `https://mailify-zk56.onrender.com`, configure the Google OAuth Web client:
+
+- Authorized JavaScript origin:
+  `https://mailaiagentmcp.netlify.app`
+- Authorized redirect URI:
+  `https://mailaiagentmcp.netlify.app/api/auth/google/callback`
+
+Set these Render backend variables:
+
+```text
+FRONTEND_ORIGIN=https://mailaiagentmcp.netlify.app
+GOOGLE_REDIRECT_URI=https://mailaiagentmcp.netlify.app/api/auth/google/callback
+```
+
+The Netlify `/api/*` rewrite in `frontend/netlify.toml` proxies requests to the
+Render backend. Set the Netlify build variable
+`NEXT_PUBLIC_API_BASE_URL=/api`. The frontend, OAuth callback, and browser API
+requests then share one site origin, so the session cookie is first-party
+instead of relying on browser support for third-party cookies. When changing
+the Render backend hostname, update the Netlify proxy target and redeploy.
 
 ## Fly.io
 

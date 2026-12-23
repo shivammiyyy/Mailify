@@ -4,7 +4,7 @@ const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   (process.env.NODE_ENV === "development"
     ? "http://localhost:8001"
-    : "https://mailify-zk56.onrender.com")
+    : "/api")
 ).replace(/\/+$/, "");
 
 /** Every call carries the session cookie. */

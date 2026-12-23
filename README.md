@@ -34,14 +34,16 @@ https://mailaiagentmcp.netlify.app
 **Authorized redirect URIs**
 
 ```text
-https://mailify-zk56.onrender.com/auth/google/callback
+https://mailaiagentmcp.netlify.app/api/auth/google/callback
 ```
 
 Do not add a trailing slash or a path to the JavaScript origin. The redirect URI
-must match the backend callback exactly. For local development, also register
-the local origin and callback that match your local ports; for the current
-setup they are `http://localhost:8000` and
-`http://localhost:8001/auth/google/callback`.
+must match the value sent in the OAuth request exactly. In production, the
+`/api` path is proxied by Netlify to Render. This makes the browser use one
+first-party origin for the frontend, API, and session cookie, avoiding
+third-party-cookie restrictions that can leave `/auth/me` unauthenticated.
+For local development, also register the local origin and callback:
+`http://localhost:8000` and `http://localhost:8001/auth/google/callback`.
 
 Configure these values in the **backend's** Render environment, not in Netlify
 or client-side code:
@@ -49,7 +51,7 @@ or client-side code:
 | Backend environment variable | Value |
 | --- | --- |
 | `FRONTEND_ORIGIN` | `https://mailaiagentmcp.netlify.app` |
-| `GOOGLE_REDIRECT_URI` | `https://mailify-zk56.onrender.com/auth/google/callback` |
+| `GOOGLE_REDIRECT_URI` | `https://mailaiagentmcp.netlify.app/api/auth/google/callback` |
 | `GOOGLE_CLIENT_ID` | OAuth Web application client ID |
 | `GOOGLE_CLIENT_SECRET` | OAuth Web application client secret |
 | `GEMINI_API_KEY` | Gemini API key |
@@ -67,17 +69,16 @@ existing Render variable explicitly; the runtime uses the service environment
 and will not replace a stale dashboard value merely because the blueprint has
 been updated.
 
-In the Netlify site environment, set the public API URL and trigger a new
+In the Netlify site environment, set the public API base path and trigger a new
 frontend build:
 
 ```text
-NEXT_PUBLIC_API_BASE_URL=https://mailify-zk56.onrender.com
+NEXT_PUBLIC_API_BASE_URL=/api
 ```
 
-The repository's `frontend/netlify.toml` also sets this public URL for Netlify
-builds, so a missing dashboard variable cannot silently make the production
-frontend call localhost. If the deployed backend URL changes, update both the
-Netlify variable and that build setting.
+`frontend/netlify.toml` configures `/api/*` to proxy to the Render backend and
+sets this base path for Netlify builds. If the backend hostname changes, update
+the proxy target in that file and the Render `GOOGLE_REDIRECT_URI` as needed.
 
 Keep the OAuth client secret, Gemini API key, session secret, token encryption
 key, and database URL server-side. Never put them in a `NEXT_PUBLIC_*` variable
