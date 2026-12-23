@@ -50,7 +50,13 @@ def auth_google_callback(request: Request, code: str, state: str):
         saved_state = request.session.get("oauth_state")
         saved_code_verifier = request.session.get("code_verifier")
         if not saved_state or not saved_code_verifier:
-            raise HTTPException(status_code=400, detail="OAuth session data missing.")
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "OAuth session expired or missing. Restart sign-in from the "
+                    "same site and host where you began."
+                ),
+            )
         if state != saved_state:
             raise HTTPException(status_code=400, detail="OAuth state mismatch.")
 

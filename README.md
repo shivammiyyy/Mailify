@@ -61,7 +61,11 @@ or client-side code:
 The backend now rejects production startup if `FRONTEND_ORIGIN` or
 `GOOGLE_REDIRECT_URI` is missing, points to localhost, is not HTTPS, or has an
 unexpected path. Localhost defaults are development-only; set the deployed
-values above in Render's environment and redeploy.
+values above in Render's **backend service environment** and redeploy. If the
+service already has a manually configured `GOOGLE_REDIRECT_URI`, update that
+existing Render variable explicitly; the runtime uses the service environment
+and will not replace a stale dashboard value merely because the blueprint has
+been updated.
 
 In the Netlify site environment, set the public API URL and trigger a new
 frontend build:

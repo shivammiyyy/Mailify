@@ -83,6 +83,16 @@ def test_guest_endpoint_sets_a_cookie_and_me_reflects_it(fake_llm, fake_google):
         assert me.json()["user"]["is_guest"] is True
 
 
+def test_google_callback_without_session_requests_new_sign_in(client):
+    response = client.get(
+        "/auth/google/callback",
+        params={"code": "unused-test-code", "state": "unused-test-state"},
+    )
+
+    assert response.status_code == 400
+    assert "Restart sign-in from the same site and host" in response.json()["detail"]
+
+
 def test_chat_requires_a_session(fake_llm, fake_google):
     from fastapi.testclient import TestClient
     import app as app_module

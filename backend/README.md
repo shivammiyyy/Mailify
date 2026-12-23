@@ -29,7 +29,10 @@ characters), `TOKEN_ENCRYPTION_KEY`, `GEMINI_API_KEY`, both Google OAuth client
 values, `GOOGLE_REDIRECT_URI`, `FRONTEND_ORIGIN`, and a managed PostgreSQL
 `DATABASE_URL`. Register the deployed callback URL with the Google OAuth
 client. Production startup rejects missing required model, session, token
-encryption, or Google OAuth credentials.
+encryption, or Google OAuth credentials. It also rejects localhost, non-HTTPS,
+or malformed frontend origins and OAuth callback URLs; localhost defaults are
+development-only, so a missing production URL cannot silently send users back
+to a local machine.
 
 ## Backend layout
 
@@ -55,7 +58,7 @@ encryption, or Google OAuth credentials.
 
 | Router | Endpoints |
 | --- | --- |
-| Health | `GET /health` |
+| Health | `GET /`, `GET /health` |
 | Authentication | `/auth/*` |
 | Chat | `POST /chat`, `/chat/stream`, `/chat/approve` |
 | Email history | `GET /history/status`, `POST /history/index` |

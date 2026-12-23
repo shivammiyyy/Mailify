@@ -1,5 +1,7 @@
+import ipaddress
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from pydantic import BaseModel
@@ -63,7 +65,7 @@ class Settings(BaseModel):
     frontend_origin: str = os.getenv(
         "FRONTEND_ORIGIN",
         "http://localhost:3000",
-    )
+    ).strip().rstrip("/")
 
     # Relational store (users, preferences, tasks, google tokens). SQLite for
     # local/dev/tests; a postgresql:// URL in production.
@@ -87,6 +89,46 @@ class Settings(BaseModel):
 
 settings = Settings()
 
+
+def _validate_production_url(name: str, value: str, expected_path: str | None = None) -> None:
+    parsed = urlsplit(value)
+    hostname = parsed.hostname
+    is_loopback = False
+    if hostname:
+        try:
+            address = ipaddress.ip_address(hostname)
+            is_loopback = not address.is_global
+        except ValueError:
+            is_loopback = hostname.lower() == "localhost" or hostname.lower().endswith(
+                ".localhost"
+            )
+
+    valid_path = (
+        parsed.path in {"", "/"}
+        if expected_path is None
+        else parsed.path == expected_path
+    )
+    if (
+        parsed.scheme != "https"
+        or not hostname
+        or is_loopback
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or not valid_path
+    ):
+        expected = (
+            "an HTTPS origin"
+            if expected_path is None
+            else f"an HTTPS URL with path {expected_path}"
+        )
+        raise RuntimeError(
+            f"{name} must be {expected} for a public production host; "
+            "localhost URLs are only valid in development."
+        )
+
+
 if settings.llm_provider not in {"gemini", "openai", "openai_first", "ollama"}:
     raise RuntimeError(f"Unsupported LLM_PROVIDER: {settings.llm_provider}")
 
@@ -100,6 +142,13 @@ if settings.is_production and (
     )
 
 if settings.is_production:
+    _validate_production_url("FRONTEND_ORIGIN", settings.frontend_origin)
+    _validate_production_url(
+        "GOOGLE_REDIRECT_URI",
+        settings.google_redirect_uri,
+        expected_path="/auth/google/callback",
+    )
+
     if settings.llm_provider == "gemini" and not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY must be configured for the Gemini provider.")
     if settings.llm_provider in {"openai", "openai_first"} and not settings.openai_api_key:
